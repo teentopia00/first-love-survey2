@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>처음 사랑 진단 — 웹 설문</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --brand: #2563eb;
+      --brand-weak: #dbeafe;
+      --danger: #b91c1c;
+      --ok: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", Apple SD Gothic Neo, Arial, sans-serif;
+      background: var(--bg); color: var(--ink);
+    }
+    header { padding: 24px 16px 8px; text-align: center; }
+    header h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    header p { margin: 0; color: var(--muted); }
+    .container { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .card { background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 768px){ .grid { grid-template-columns: 1fr 1fr; } }
+
+    .q { border: 1px solid #eef0f5; border-radius: 14px; padding: 14px 14px 10px; background:#fff; }
+    .q h3 { margin: 0 0 8px; font-size: 1rem; }
+    .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .scale label { display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 6px; cursor: pointer; color: #374151; }
+    .scale input { display: none; }
+    .scale input:checked + span { background: var(--brand-weak); border-radius: 8px; padding: 4px 8px; }
+    .hint { margin-top: 8px; font-size: .9rem; color: var(--muted); }
+
+    .panel { margin-top: 20px; display: grid; gap: 12px; }
+    .progress { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .bar { height: 100%; width: 0%; background: var(--brand); transition: width .25s ease; }
+    .summary { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 700px){ .summary { grid-template-columns: 1fr 1fr; } }
+
+    .meta { color: var(--muted); font-size: .9rem; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .ghost {
+      border: none; border-radius: 12px; padding: 10px 14px; cursor: pointer; font-weight: 600;
+    }
+    button.primary { background: var(--brand); color: #fff; }
+    button.secondary { background: #111827; color: #fff; }
+    .ghost { background: #fff; border: 1px solid #e5e7eb; color: #111827; text-decoration: none; }
+
+    .result-card { border: 1px solid #eef0f5; border-radius: 16px; padding: 16px; background: #fff; }
+    .result-card h4 { margin: 0 0 6px; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .8rem; font-weight: 700; }
+    .pill.ok { background: #ecfdf5; color: var(--ok); }
+    .pill.warn { background: #fff7ed; color: #9a3412; }
+    .pill.danger { background: #fef2f2; color: var(--danger); }
+
+    footer { text-align:center; padding: 24px 12px 48px; color: var(--muted); font-size: .85rem; }
+    .small { font-size: .85rem; color: var(--muted); }
+    .divider { height: 1px; background: #eef0f5; margin: 6px 0 12px; }
+    /* Radar chart */
+    .chart-card { border: 1px solid #eef0f5; border-radius: 16px; padding: 16px; background: #fff; }
+    .chart-wrap { display:flex; align-items:center; justify-content:center; }
+    #radarSvg { width:100%; max-width:520px; height:auto; aspect-ratio:1/1; }
+    .chart-legend { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; color:var(--muted); font-size:.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>처음 사랑 진단 — 웹 설문</h1>
+    <p>요한계시록 2:4–5 / 하나님과의 사랑의 연합을 점검하기 위한 자기성찰</p>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="meta">지침: 각 문항에 대해 1(전혀 아니다) ~ 5(항상 그렇다) 중 하나를 선택하세요. 선택 즉시 항목별 해석과 총점이 자동 계산됩니다.</div>
+      <div class="divider"></div>
+
+      <form id="form" class="grid" autocomplete="off">
+        <!-- 질문들이 JS로 삽입됩니다. -->
+      </form>
+
+      <div class="panel">
+        <div>
+          <div class="progress" aria-label="완료 진행도"><div class="bar" id="progressBar"></div></div>
+          <div class="meta" id="progressText">0 / 10 문항 응답</div>
+        </div>
+
+        <div class="summary">
+          <div class="result-card">
+            <h4>총점 & 종합 해석</h4>
+            <p class="small">총점은 50점 만점입니다.</p>
+            <p><strong id="total">총점: 0</strong></p>
+            <p id="overall" class="small">아직 충분히 응답되지 않았습니다.</p>
+          </div>
+
+          <div class="result-card">
+            <h4>권장 다음 걸음</h4>
+            <ul id="nextSteps" class="small" style="margin:0; padding-left: 18px; line-height:1.6">
+              <li>규칙적인 묵상과 기도 시간을 캘린더에 고정합니다.</li>
+              <li>주간 리듬(안식·공동체·독서·산책)을 설계합니다.</li>
+              <li>영적 동반자/멘토와 월 1회 점검을 약속합니다.</li>
+            </ul>
+          </div>
+
+          <div class="chart-card">
+            <h4>영성 점수 레이더차트</h4>
+            <div class="chart-wrap">
+              <svg id="radarSvg" viewBox="-180 -180 360 360" role="img" aria-label="영성 점수 레이더차트"></svg>
+            </div>
+            <div class="chart-legend" id="chartLegend"></div>
+          </div>
+
+        <div class="btns">
+          <button type="button" class="primary" onclick="exportJSON()">결과 저장(JSON)</button>
+          <button type="button" class="secondary" onclick="window.print()">인쇄 / PDF 저장</button>
+          <a class="ghost" href="#" onclick="resetForm(); return false;">초기화</a>
+        </div>
+
+        <p class="small">제작: 부산진성결교회(2025-10-22). 본 설문은 개인 영성 점검을 위한 참고 도구이며, 임상적 진단을 대체하지 않습니다.</p>
+      </div>
+    </section>
+
+    <footer>
+      <p>ⓒ 처음 사랑 진단 설문 — 재배포 시 출처 표기 바랍니다.</p>
+    </footer>
+  </main>
+
+<script>
+  const QUESTIONS = [
+    "나의 최우선 사항은 매일 예수님과 사랑의 연합을 유지하기 위한 시간을 내는 것이다.",
+    "결정을 내리고 사람들과 상호작용할 때, 언제나 내적 삶을 하나님께 활짝 열어 젖힌다.",
+    "새로운 기회를 받아들이거나 포기하기 전에 충분히 기도하며 하나님의 뜻을 분별하려 한다.",
+    "일이나 사역에서 벗어나 하나님의 선물을 즐기며 쉼을 누리는 시간(식사, 자연, 음악 등)을 가진다.",
+    "예수님과 교제하고 그분을 통해 변화되기 위해 성경을 정기적으로 묵상한다.",
+    "고독과 침묵의 시간을 통해 방해받지 않고 하나님의 임재를 누린다.",
+    "재능·시간·에너지의 한계를 넘어 무리하지 않고, 다른 사람도 무리하지 않게 돕는다.",
+    "감정적으로 지칠 때는 속도를 늦추고 하나님과 영적 동반자와 함께 회복의 시간을 가진다.",
+    "외부의 기대나 필요와 상관없이 하나님 안에서 기쁨을 유지하는 영적 습관(안식·기도·공동체·독서 등)을 지닌다.",
+    "일상 속—집, 일터, 운동, 식사, 대화 중에도—하나님을 의식하고 생각하는 습관이 있다."
+  ];
+
+  const ITEM_HINT = {
+    5: {label: "항상 그렇다 (5)", text: "매우 건강한 리듬입니다. 지금의 패턴을 지키되, 분기별로 영성 리트리트를 계획해 보세요.", cls: "ok"},
+    4: {label: "자주 그렇다 (4)", text: "건강한 편입니다. 방해 요인을 점검하고 주간 루틴을 더 견고하게 만드세요.", cls: "ok"},
+    3: {label: "가끔 그렇다 (3)", text: "균일성이 부족합니다. 하루 한 구간(아침/저녁)을 정해 반드시 지키는 실험을 해 보세요.", cls: "warn"},
+    2: {label: "거의 그렇지 않다 (2)", text: "주의가 필요합니다. 과부하 일정과 분산 주의 요인을 줄이는 결단이 요구됩니다.", cls: "warn"},
+    1: {label: "전혀 그렇지 않다 (1)", text: "위험 신호입니다. 일단 멈춤과 회복(안식·상담·동반자 점검)이 우선입니다.", cls: "danger"}
+  };
+
+  const OVERALL_RULES = [
+    { min: 41, max: 50, title: "처음 사랑이 충만한 상태", desc: "하나님과의 친밀함과 사랑의 흐름이 지속되고 있습니다. 현재의 영적 리듬을 잘 유지하십시오.", tag: "ok" },
+    { min: 31, max: 40, title: "사랑이 약간 식어가는 상태", desc: "사랑의 연합이 약해지고 있습니다. 하나님과의 고요한 교제 시간을 늘려보세요.", tag: "warn" },
+    { min: 21, max: 30, title: "사랑의 온기가 희미한 상태", desc: "사역은 있으나 내적 사랑의 동력이 부족합니다. 회개와 ‘처음 행위’의 회복이 필요합니다.", tag: "warn" },
+    { min: 11, max: 20, title: "영적 냉각 상태", desc: "관계가 형식적이고 습관적입니다. 예배와 기도에서 감정·사랑의 회복을 구하십시오.", tag: "danger" },
+    { min: 0,  max: 10, title: "사랑이 완전히 식은 상태", desc: "영적 번아웃 또는 관계 단절의 가능성이 큽니다. 모든 활동을 멈추고 하나님 앞에 다시 서야 합니다.", tag: "danger" },
+  ];
+
+  const formEl = document.getElementById('form');
+
+  function renderQuestions(){
+    formEl.innerHTML = '';
+    QUESTIONS.forEach((q, idx) => {
+      const id = `q${idx+1}`;
+      const field = document.createElement('fieldset');
+      field.className = 'q';
+      field.innerHTML = `
+        <legend class="small" style="color:var(--muted); margin-bottom:6px">문항 ${idx+1}</legend>
+        <h3>${q}</h3>
+        <div class="scale" role="radiogroup" aria-label="${q}">
+          ${[1,2,3,4,5].map(v => `
+            <label>
+              <input type="radio" name="${id}" value="${v}" aria-label="${v}">
+              <span>${v}</span>
+            </label>
+          `).join('')}
+        </div>
+        <div class="hint" id="hint-${id}">선택하면 해석이 나타납니다.</div>
+      `;
+      formEl.appendChild(field);
+    });
+
+    formEl.addEventListener('change', handleChange);
+  }
+
+  function getScores(){
+    const data = [];
+    let answered = 0;
+    let total = 0;
+    QUESTIONS.forEach((_, idx) => {
+      const id = `q${idx+1}`;
+      const v = Number((formEl.querySelector(`input[name="${id}"]:checked`)||{}).value || 0);
+      data.push(v);
+      if (v>0) { answered++; total += v; }
+    });
+    return { data, answered, total };
+  }
+
+  function handleChange(e){
+    // item hint
+    const name = e.target.name;
+    const value = Number(e.target.value);
+    if(name && ITEM_HINT[value]){
+      const hintEl = document.getElementById(`hint-${name}`);
+      const info = ITEM_HINT[value];
+      hintEl.innerHTML = `<span class="pill ${info.cls}">${info.label}</span> — ${info.text}`;
+    }
+    updateSummary();
+  }
+
+  function updateSummary(){
+    const {answered, total} = getScores();
+    const progress = Math.round((answered / QUESTIONS.length) * 100);
+    document.getElementById('progressBar').style.width = progress + '%';
+    document.getElementById('progressText').textContent = `${answered} / ${QUESTIONS.length} 문항 응답`;
+    document.getElementById('total').textContent = `총점: ${total}`;
+
+    // overall interpretation
+    let interp = '아직 충분히 응답되지 않았습니다.';
+    let tag = '';
+    if (answered === QUESTIONS.length){
+      const rule = OVERALL_RULES.find(r => total >= r.min && total <= r.max);
+      if (rule){
+        const badge = `<span class="pill ${rule.tag}">${rule.title}</span>`;
+        interp = `${badge} — ${rule.desc}`;
+      }
+
+      // adaptive next steps
+      const steps = document.getElementById('nextSteps');
+      steps.innerHTML = '';
+      const suggestions = suggestNext(total);
+      suggestions.forEach(s => {
+        const li = document.createElement('li');
+        li.textContent = s; steps.appendChild(li);
+      });
+    }
+    document.getElementById('overall').innerHTML = interp;
+    // 레이더차트 업데이트
+    const currentScores = getScores().data;
+    updateRadar(currentScores);
+  }
+
+  function suggestNext(total){
+    if (total >= 41) return [
+      '분기별(3개월) 영성 리트리트 1회 계획',
+      '멘토/동반자와의 정기 리플렉션 유지',
+      '사역·가정 리듬 균형 점검(분기 1회)'
+    ];
+    if (total >= 31) return [
+      '매일 고정된 15~20분 침묵·묵상 블록 확보',
+      '주간 안식 루틴(산책·독서·공동체) 캘린더화',
+      '분기 1권 영성 고전 읽기'
+    ];
+    if (total >= 21) return [
+      '하루 한 구간(아침/저녁) 반드시 지키는 큐티 실험 2주',
+      '일정 과부하 요인 2가지 덜어내기',
+      '영적 동반자와 2주 간격 점검 시작'
+    ];
+    if (total >= 11) return [
+      '일단 멈춤: 1주일 미디어 단식 + 회복 루틴 설계',
+      '목회/일의 한계선 재설정(퇴근·안식일 가시화)',
+      '필요시 전문상담·영성지도 연계'
+    ];
+    return [
+      '긴급 회복: 24–48시간 휴식과 안식, 수면 보충',
+      '믿음의 동반자/목회자에게 현재 상태 솔직 고백',
+      '가벼운 예배·기도부터 재시작(작게, 자주)'
+    ];
+  }
+
+  function exportJSON(){
+    const {data, total} = (function(){ const s = getScores(); return {data: s.data, total: s.total}; })();
+    const payload = {
+      title: '처음 사랑 진단 결과',
+      date: new Date().toISOString(),
+      scores: data,
+      total,
+      interpretation: document.getElementById('overall').innerText
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'first-love-survey-result.json'; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function resetForm(){
+    formEl.reset();
+    // reset hints
+    QUESTIONS.forEach((_, idx) => {
+      const id = `q${idx+1}`;
+      const hintEl = document.getElementById(`hint-${id}`);
+      hintEl.textContent = '선택하면 해석이 나타납니다.';
+    });
+    document.getElementById('overall').textContent = '아직 충분히 응답되지 않았습니다.';
+    document.getElementById('total').textContent = '총점: 0';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('progressText').textContent = '0 / 10 문항 응답';
+    document.getElementById('nextSteps').innerHTML = `
+      <li>규칙적인 묵상과 기도 시간을 캘린더에 고정합니다.</li>
+      <li>주간 리듬(안식·공동체·독서·산책)을 설계합니다.</li>
+      <li>영적 동반자/멘토와 월 1회 점검을 약속합니다.</li>`;
+    updateRadar([]);
+  }
+
+  // 레이더 차트 유틸
+  const RADAR_CFG = { levels:5, radius:140 };
+
+  function updateRadar(scores){
+    const svg = document.getElementById('radarSvg');
+    if(!svg) return;
+    // clear
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+
+    const n = QUESTIONS.length;
+    const {levels, radius} = RADAR_CFG;
+    const toXY = (i, value)=>{
+      const angle = (Math.PI*2 * i / n) - Math.PI/2; // start at top
+      const r = (value/5) * radius;
+      return [Math.cos(angle)*r, Math.sin(angle)*r];
+    };
+
+    // grid levels
+    for(let l=1; l<=levels; l++){
+      const r = radius * (l/levels);
+      const pts = Array.from({length:n}, (_,i)=>{
+        const a = (Math.PI*2 * i / n) - Math.PI/2;
+        return `${Math.cos(a)*r},${Math.sin(a)*r}`;
+      }).join(' ');
+      const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      poly.setAttribute('points', pts);
+      poly.setAttribute('fill','none');
+      poly.setAttribute('stroke','#e5e7eb');
+      poly.setAttribute('stroke-width','1');
+      svg.appendChild(poly);
+    }
+
+    // axes & labels
+    const legend = document.getElementById('chartLegend');
+    legend.innerHTML = '';
+    for(let i=0;i<n;i++){
+      const [x,y] = toXY(i, radius*(5/5));
+      const axis = document.createElementNS('http://www.w3.org/2000/svg','line');
+      axis.setAttribute('x1','0'); axis.setAttribute('y1','0');
+      axis.setAttribute('x2',x); axis.setAttribute('y2',y);
+      axis.setAttribute('stroke','#e5e7eb'); axis.setAttribute('stroke-width','1');
+      svg.appendChild(axis);
+
+      // label (숫자 라벨: 문항 번호)
+      const [lx, ly] = toXY(i, radius + 16);
+      const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+      text.setAttribute('x', lx); text.setAttribute('y', ly);
+      text.setAttribute('text-anchor','middle');
+      text.setAttribute('dominant-baseline','central');
+      text.setAttribute('font-size','10');
+      text.setAttribute('fill','#6b7280');
+      text.textContent = i+1;
+      svg.appendChild(text);
+
+      // legend 아래 텍스트
+      const li = document.createElement('div');
+      li.textContent = `${i+1}. ${QUESTIONS[i].slice(0, 16)}${QUESTIONS[i].length>16?'…':''}`;
+      legend.appendChild(li);
+    }
+
+    // data polygon
+    if(Array.isArray(scores) && scores.some(v=>v>0)){
+      const pts = scores.map((v,i)=>{
+        const [x,y] = toXY(i, (v/5)*radius);
+        return `${x},${y}`;
+      }).join(' ');
+
+      const area = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      area.setAttribute('points', pts);
+      area.setAttribute('fill','#dbeafe');
+      area.setAttribute('stroke','#2563eb');
+      area.setAttribute('stroke-width','2');
+      area.setAttribute('fill-opacity','0.6');
+      svg.appendChild(area);
+
+      // nodes
+      scores.forEach((v,i)=>{
+        const [x,y] = toXY(i, (v/5)*radius);
+        const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        circle.setAttribute('cx',x); circle.setAttribute('cy',y); circle.setAttribute('r','3');
+        circle.setAttribute('fill','#2563eb');
+        svg.appendChild(circle);
+      });
+    } else {
+      // 안내 텍스트
+      const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      txt.setAttribute('x','0'); txt.setAttribute('y','0');
+      txt.setAttribute('text-anchor','middle');
+      txt.setAttribute('dominant-baseline','central');
+      txt.setAttribute('font-size','12');
+      txt.setAttribute('fill','#9ca3af');
+      txt.textContent = '문항에 응답하면 차트가 표시됩니다';
+      svg.appendChild(txt);
+    }
+  }
+
+  // 초기 렌더
+  renderQuestions();
+  updateRadar([]);
+</script>
+</body>
+</html>
